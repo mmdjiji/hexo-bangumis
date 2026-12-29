@@ -38,6 +38,7 @@ bangumis:
   color_meta: "#555"        # 追番项元数据的颜色
   color_summary: "#555"     # 追番项简介的颜色
   bgmtv_uid: mmdjiji        # bgm.tv的uid
+  subject_type: 2           # 只显示一种条目：1 书籍、2 动画、3 音乐、4 游戏、6 三次元
   download_image: true      # 下载图片并使用本地图片，否则使用bgm.tv提供的网络图源
   image_level: c            # 图片高清等级 (l, c, m, s, g)
   lazyload: true            # 是否开启懒加载
@@ -56,6 +57,12 @@ bangumis:
 >
 > **关于图片镜像**：插件不会直接使用 API 返回的完整图片 URL，而是从中提取相对路径（如 `aa/bb/12345.jpg`），再用镜像域名按 `<镜像>/pic/cover/<image_level>/<相对路径>` 重新拼接。因此 `image_mirrors` 中填入的站点必须沿用 [lain.bgm.tv](https://lain.bgm.tv) 的 URL 结构（即同样以 `/pic/cover/{等级}/{相对路径}` 提供封面），`bgmimg.anibt.net` 这类 lain 镜像即满足此要求；URL 结构不同的图床无法直接作为镜像使用。
 
+## 选择条目类型
+
+例如，只展示书籍时，在 `bangumis` 下设置 `subject_type: 1`，可同时将 `title` 改为「读书列表」。重新运行 `hexo bangumis -u` 抓取书籍，再运行 `hexo generate`，页面会按「想读」「在读」「已读」分组。每次更新只抓取一种类型，切换类型后需重新更新数据。
+
+已有混合列表也可以只改配置并运行 `hexo generate`。插件会按 `bangumis.json` 中的 `type` 筛选，保留原文件不变。未配置 `subject_type` 时仍默认抓取动画，生成页面时保留本地列表中的全部条目。
+
 ## 使用
 
 更新追番数据:
@@ -70,7 +77,7 @@ $ hexo bangumis -d
 
 ## 测试
 
-镜像 fallback 逻辑的测试位于 [`test/mirror.test.js`](test/mirror.test.js)，基于 Node.js 内置的 [`node:test`](https://nodejs.org/api/test.html)（无需额外依赖）。
+测试基于 Node.js 内置的 [`node:test`](https://nodejs.org/api/test.html)。[`test/subject-type.test.js`](test/subject-type.test.js) 使用本地模拟 API，覆盖条目类型配置、分页请求和混合缓存筛选。仅运行这组离线测试可使用 `npm run build && node --test test/subject-type.test.js`。
 
 运行测试:
 ```bash
@@ -87,7 +94,7 @@ $ npm test
 * 所有镜像均不可达时正确抛错
 * 镜像地址带尾部 `/` 时能正确归一化
 
-> ⚠️ 这些测试会**真实联网**访问镜像站（默认 `https://bgmapi.anibt.net` 与 `https://bgmimg.anibt.net`），因此需要网络环境可达对应镜像。若因断网或镜像下线导致失败，属环境问题而非代码缺陷。
+> ⚠️ [`test/mirror.test.js`](test/mirror.test.js) 中的镜像测试会**真实联网**访问镜像站（默认 `https://bgmapi.anibt.net` 与 `https://bgmimg.anibt.net`），因此需要网络环境可达对应镜像。若因断网或镜像下线导致失败，属环境问题而非代码缺陷。
 
 ## 发版
 

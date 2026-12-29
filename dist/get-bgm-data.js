@@ -13,6 +13,9 @@ function _objectSpread(e) { for (var r = 1; r < arguments.length; r++) { var t =
 var fs = require('hexo-fs');
 var path = require('path');
 var fetch = require('node-fetch');
+var _require = require('./util'),
+  BGMTV_TYPE = _require.BGMTV_TYPE,
+  getSubjectType = _require.getSubjectType;
 var log = require('hexo-log')["default"]({
   debug: false,
   silent: false
@@ -24,12 +27,8 @@ var PROBE_TIMEOUT = 10000; // ms, reachability probe timeout for each mirror
 // default upstreams, used when no mirror list is configured in _config.yml
 var DEFAULT_API_MIRRORS = ['https://api.bgm.tv'];
 var DEFAULT_IMAGE_MIRRORS = ['https://lain.bgm.tv'];
-var BGMTV_TYPE = {
-  1: '书籍',
-  2: '动画',
-  3: '音乐',
-  4: '游戏',
-  6: '三次元'
+var collectionUrl = function collectionUrl(base, uid, subjectType, limit, offset) {
+  return "".concat(base, "/v0/users/").concat(uid, "/collections?subject_type=").concat(subjectType, "&limit=").concat(limit, "&offset=").concat(offset);
 };
 
 // strip trailing slash so we can safely concat paths
@@ -144,7 +143,7 @@ var resolveMirror = /*#__PURE__*/function () {
 
 // get a user's bangumi list
 var getBangumiList = /*#__PURE__*/function () {
-  var _ref3 = (0, _asyncToGenerator2["default"])( /*#__PURE__*/_regenerator["default"].mark(function _callee3(bgmtv_uid, apiBase) {
+  var _ref3 = (0, _asyncToGenerator2["default"])( /*#__PURE__*/_regenerator["default"].mark(function _callee3(bgmtv_uid, apiBase, subjectType) {
     var wantWatch, watching, watched, offset, total, req, _iterator2, _step2, i, subject_id, updated_at;
     return _regenerator["default"].wrap(function _callee3$(_context3) {
       while (1) switch (_context3.prev = _context3.next) {
@@ -160,7 +159,7 @@ var getBangumiList = /*#__PURE__*/function () {
           total = 0;
         case 6:
           _context3.next = 8;
-          return fetchWithTimeout("".concat(apiBase, "/v0/users/").concat(bgmtv_uid, "/collections?subject_type=2&limit=").concat(LIMIT, "&offset=").concat(offset), {
+          return fetchWithTimeout(collectionUrl(apiBase, bgmtv_uid, subjectType, LIMIT, offset), {
             headers: {
               'User-Agent': USER_AGENT
             }
@@ -219,7 +218,7 @@ var getBangumiList = /*#__PURE__*/function () {
       }
     }, _callee3);
   }));
-  return function getBangumiList(_x6, _x7) {
+  return function getBangumiList(_x6, _x7, _x8) {
     return _ref3.apply(this, arguments);
   };
 }();
@@ -336,7 +335,7 @@ var getBangumi = /*#__PURE__*/function () {
       }
     }, _callee4, null, [[5, 21], [25, 38]]);
   }));
-  return function getBangumi(_x8, _x9, _x10) {
+  return function getBangumi(_x9, _x10, _x11) {
     return _ref4.apply(this, arguments);
   };
 }();
@@ -358,7 +357,8 @@ var getImage = function getImage(image_url, imagesPath, image_level, imageBase) 
 };
 module.exports.getBgmData = /*#__PURE__*/function () {
   var _ref5 = (0, _asyncToGenerator2["default"])( /*#__PURE__*/_regenerator["default"].mark(function _callee6(bgmtv_uid, download_image, image_level, source_dir) {
-    var mirrors,
+    var options,
+      subjectType,
       apiMirrors,
       imageMirrors,
       bangumisPath,
@@ -385,9 +385,10 @@ module.exports.getBgmData = /*#__PURE__*/function () {
     return _regenerator["default"].wrap(function _callee6$(_context6) {
       while (1) switch (_context6.prev = _context6.next) {
         case 0:
-          mirrors = _args6.length > 4 && _args6[4] !== undefined ? _args6[4] : {};
-          apiMirrors = mirrors.api_mirrors || DEFAULT_API_MIRRORS;
-          imageMirrors = mirrors.image_mirrors || DEFAULT_IMAGE_MIRRORS; // create folders if not exist
+          options = _args6.length > 4 && _args6[4] !== undefined ? _args6[4] : {};
+          subjectType = getSubjectType(options.subject_type);
+          apiMirrors = options.api_mirrors || DEFAULT_API_MIRRORS;
+          imageMirrors = options.image_mirrors || DEFAULT_IMAGE_MIRRORS; // create folders if not exist
           bangumisPath = path.join(source_dir, '/_data/bangumis');
           cachePath = path.join(bangumisPath, '/cache');
           imagesPath = path.join(source_dir, '/images/bangumis');
@@ -403,58 +404,56 @@ module.exports.getBgmData = /*#__PURE__*/function () {
           // reused for every subsequent request this run
           apiProbeUrl = function apiProbeUrl(base) {
             if (bgmtv_uid) {
-              return "".concat(base, "/v0/users/").concat(bgmtv_uid, "/collections?subject_type=2&limit=1&offset=0");
+              return collectionUrl(base, bgmtv_uid, subjectType, 1, 0);
             }
             return "".concat(base, "/v0/subjects/1");
           };
-          _context6.next = 11;
+          _context6.next = 12;
           return resolveMirror(apiMirrors, apiProbeUrl, {
             headers: {
               'User-Agent': USER_AGENT
             }
           }, 'API');
-        case 11:
+        case 12:
           _yield$resolveMirror = _context6.sent;
           apiBase = _yield$resolveMirror.base;
           if (!download_image) {
-            _context6.next = 17;
+            _context6.next = 18;
             break;
           }
-          _context6.next = 16;
+          _context6.next = 17;
           return resolveMirror(imageMirrors, function (base) {
             return "".concat(base, "/pic/cover/").concat(image_level, "/");
           }, {
             method: 'GET'
           }, 'image');
-        case 16:
-          imageBase = _context6.sent.base;
         case 17:
+          imageBase = _context6.sent.base;
+        case 18:
           if (!bgmtv_uid) {
-            _context6.next = 23;
+            _context6.next = 24;
             break;
           }
-          _context6.next = 20;
-          return getBangumiList(bgmtv_uid, apiBase);
-        case 20:
+          _context6.next = 21;
+          return getBangumiList(bgmtv_uid, apiBase, subjectType);
+        case 21:
           _context6.t0 = _context6.sent;
-          _context6.next = 26;
+          _context6.next = 27;
           break;
-        case 23:
-          _context6.next = 25;
+        case 24:
+          _context6.next = 26;
           return JSON.parse(fs.readFileSync(path.join(bangumisPath, '/index.json')));
-        case 25:
-          _context6.t0 = _context6.sent;
         case 26:
+          _context6.t0 = _context6.sent;
+        case 27:
           bangumiList = _context6.t0;
-          if (bgmtv_uid) {
-            fs.writeFile(path.join(bangumisPath, '/index.json'), JSON.stringify(bangumiList), function (err) {
-              if (err) {
-                log.info('Failed to write data to bangumis/index.json');
-                console.error(err);
-              }
-            });
+          if (!bgmtv_uid) {
+            _context6.next = 31;
+            break;
           }
-
+          _context6.next = 31;
+          return fs.writeFile(path.join(bangumisPath, '/index.json'), JSON.stringify(bangumiList));
+        case 31:
           // for each bangumi, get its information in detail
           batch = /*#__PURE__*/function () {
             var _ref6 = (0, _asyncToGenerator2["default"])( /*#__PURE__*/_regenerator["default"].mark(function _callee5(list) {
@@ -505,25 +504,25 @@ module.exports.getBgmData = /*#__PURE__*/function () {
                 }
               }, _callee5, null, [[2, 14, 17, 20]]);
             }));
-            return function batch(_x15) {
+            return function batch(_x16) {
               return _ref6.apply(this, arguments);
             };
           }();
-          _context6.next = 31;
+          _context6.next = 34;
           return batch(bangumiList.wantWatch);
-        case 31:
+        case 34:
           wantWatch = _context6.sent.sort(function (a, b) {
             return a.updated_at - b.updated_at;
           });
-          _context6.next = 34;
+          _context6.next = 37;
           return batch(bangumiList.watching);
-        case 34:
+        case 37:
           watching = _context6.sent.sort(function (a, b) {
             return a.updated_at - b.updated_at;
           });
-          _context6.next = 37;
+          _context6.next = 40;
           return batch(bangumiList.watched);
-        case 37:
+        case 40:
           watched = _context6.sent.sort(function (a, b) {
             return a.updated_at - b.updated_at;
           });
@@ -532,23 +531,20 @@ module.exports.getBgmData = /*#__PURE__*/function () {
             watching: watching,
             watched: watched
           };
-          fs.writeFile(path.join(bangumisPath, '/bangumis.json'), JSON.stringify(result), function (err) {
-            if (err) {
-              log.info('Failed to write data to cache/bangumis.json');
-              console.error(err);
-            }
-          });
+          _context6.next = 44;
+          return fs.writeFile(path.join(bangumisPath, '/bangumis.json'), JSON.stringify(result));
+        case 44:
           total = bangumiList.wantWatch.length + bangumiList.watching.length + bangumiList.watched.length;
           succeed = result.wantWatch.length + result.watching.length + result.watched.length;
           failed = total - succeed;
           log.info("Generated bangumis.json, total ".concat(total, " bangumis, ").concat(succeed, " succeed, ").concat(failed, " failed"));
-        case 44:
+        case 48:
         case "end":
           return _context6.stop();
       }
     }, _callee6);
   }));
-  return function (_x11, _x12, _x13, _x14) {
+  return function (_x12, _x13, _x14, _x15) {
     return _ref5.apply(this, arguments);
   };
 }();

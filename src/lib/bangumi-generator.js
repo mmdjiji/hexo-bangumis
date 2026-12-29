@@ -2,7 +2,7 @@
 
 const ejs = require('ejs');
 const path = require('path');
-const { i18n } = require('./util');
+const { i18n, BGMTV_TYPE, getSubjectType } = require('./util');
 const fs = require('hexo-fs');
 const log = require('hexo-log').default({
   debug: false,
@@ -19,6 +19,7 @@ module.exports = async function (locals) {
   if (root.endsWith('/')) {
     root = root.slice(0, root.length - 1);
   }
+  const subjectType = getSubjectType(config.bangumis.subject_type);
   let wantWatch = [];
   let watching = [];
   let watched = [];
@@ -27,11 +28,21 @@ module.exports = async function (locals) {
   } else {
     ({ wantWatch, watching, watched } = JSON.parse(fs.readFileSync(path.join(this.source_dir, '/_data/bangumis/bangumis.json'))));
 
+    // Keep existing hand-edited lists intact unless a type was explicitly requested.
+    if (config.bangumis.subject_type !== undefined) {
+      const matches = (item) => item.type === BGMTV_TYPE[subjectType] || Number(item.type) === subjectType;
+      wantWatch = wantWatch.filter(matches);
+      watching = watching.filter(matches);
+      watched = watched.filter(matches);
+    }
+
     log.info(`${wantWatch.length + watching.length + watched.length} bangumis have been loaded`);
   }
 
   // eslint-disable-next-line no-underscore-dangle
   const __ = i18n.__(config.language);
+  const showEpisodes = subjectType === 2 || subjectType === 6;
+  const statusLabel = (key) => __(showEpisodes ? key : `${subjectType}.${key}`);
 
   const contents = await ejs.renderFile(path.join(__dirname, 'templates/bangumi.ejs'), {
     quote: config.bangumis.quote,
@@ -49,6 +60,8 @@ module.exports = async function (locals) {
     wantWatch,
     watched,
     watching,
+    showEpisodes,
+    statusLabel,
     __,
     root
   }, { async: false });
