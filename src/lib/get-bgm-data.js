@@ -2,6 +2,7 @@
 const fs = require('hexo-fs');
 const path = require('path');
 const fetch = require('node-fetch');
+const { BGMTV_TYPE, getSubjectType } = require('./util');
 const log = require('hexo-log').default({
   debug: false,
   silent: false
@@ -14,13 +15,7 @@ const PROBE_TIMEOUT = 10000; // ms, reachability probe timeout for each mirror
 const DEFAULT_API_MIRRORS = ['https://api.bgm.tv'];
 const DEFAULT_IMAGE_MIRRORS = ['https://lain.bgm.tv'];
 
-const BGMTV_TYPE = {
-  1: '书籍',
-  2: '动画',
-  3: '音乐',
-  4: '游戏',
-  6: '三次元'
-};
+const collectionUrl = (base, uid, subjectType, limit, offset) => `${base}/v0/users/${uid}/collections?subject_type=${subjectType}&limit=${limit}&offset=${offset}`;
 
 // strip trailing slash so we can safely concat paths
 const normalizeBase = (base) => {
@@ -65,7 +60,7 @@ const resolveMirror = async (mirrors, buildProbeUrl, options, label) => {
 };
 
 // get a user's bangumi list
-const getBangumiList = async (bgmtv_uid, apiBase) => {
+const getBangumiList = async (bgmtv_uid, apiBase, subjectType) => {
   const wantWatch = []; // type=1
   const watching = [];  // type=3
   const watched = [];   // type=2
@@ -74,8 +69,7 @@ const getBangumiList = async (bgmtv_uid, apiBase) => {
     let total = 0;
 
     do {
-      // eslint-disable-next-line no-mixed-operators
-      const req = await (await fetchWithTimeout(`${apiBase}/v0/users/${bgmtv_uid}/collections?subject_type=2&limit=${LIMIT}&offset=${offset}`, {
+      const req = await (await fetchWithTimeout(collectionUrl(apiBase, bgmtv_uid, subjectType, LIMIT, offset), {
         headers: {
           'User-Agent': USER_AGENT
         }
@@ -179,9 +173,10 @@ const getImage = (image_url, imagesPath, image_level, imageBase) => {
   }
 };
 
-module.exports.getBgmData = async (bgmtv_uid, download_image, image_level, source_dir, mirrors = {}) => {
-  const apiMirrors = mirrors.api_mirrors || DEFAULT_API_MIRRORS;
-  const imageMirrors = mirrors.image_mirrors || DEFAULT_IMAGE_MIRRORS;
+module.exports.getBgmData = async (bgmtv_uid, download_image, image_level, source_dir, options = {}) => {
+  const subjectType = getSubjectType(options.subject_type);
+  const apiMirrors = options.api_mirrors || DEFAULT_API_MIRRORS;
+  const imageMirrors = options.image_mirrors || DEFAULT_IMAGE_MIRRORS;
 
   // create folders if not exist
   const bangumisPath = path.join(source_dir, '/_data/bangumis');
@@ -198,7 +193,7 @@ module.exports.getBgmData = async (bgmtv_uid, download_image, image_level, sourc
   // reused for every subsequent request this run
   const apiProbeUrl = (base) => {
     if (bgmtv_uid) {
-      return `${base}/v0/users/${bgmtv_uid}/collections?subject_type=2&limit=1&offset=0`;
+      return collectionUrl(base, bgmtv_uid, subjectType, 1, 0);
     }
     return `${base}/v0/subjects/1`;
   };
@@ -221,15 +216,10 @@ module.exports.getBgmData = async (bgmtv_uid, download_image, image_level, sourc
   }
 
   // get user's bangumi list
-  const bangumiList = bgmtv_uid ? (await getBangumiList(bgmtv_uid, apiBase)) : (await JSON.parse(fs.readFileSync(path.join(bangumisPath, '/index.json'))));
+  const bangumiList = bgmtv_uid ? (await getBangumiList(bgmtv_uid, apiBase, subjectType)) : (await JSON.parse(fs.readFileSync(path.join(bangumisPath, '/index.json'))));
 
   if (bgmtv_uid) {
-    fs.writeFile(path.join(bangumisPath, '/index.json'), JSON.stringify(bangumiList), (err) => {
-      if (err) {
-        log.info('Failed to write data to bangumis/index.json');
-        console.error(err);
-      }
-    });
+    await fs.writeFile(path.join(bangumisPath, '/index.json'), JSON.stringify(bangumiList));
   }
 
   // for each bangumi, get its information in detail
@@ -254,12 +244,7 @@ module.exports.getBgmData = async (bgmtv_uid, download_image, image_level, sourc
 
   const result = { wantWatch, watching, watched };
 
-  fs.writeFile(path.join(bangumisPath, '/bangumis.json'), JSON.stringify(result), (err) => {
-    if (err) {
-      log.info('Failed to write data to cache/bangumis.json');
-      console.error(err);
-    }
-  });
+  await fs.writeFile(path.join(bangumisPath, '/bangumis.json'), JSON.stringify(result));
 
   const total = bangumiList.wantWatch.length + bangumiList.watching.length + bangumiList.watched.length;
   const succeed = result.wantWatch.length + result.watching.length + result.watched.length;

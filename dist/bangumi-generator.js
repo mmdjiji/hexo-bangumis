@@ -9,7 +9,9 @@ function _objectSpread(e) { for (var r = 1; r < arguments.length; r++) { var t =
 var ejs = require('ejs');
 var path = require('path');
 var _require = require('./util'),
-  i18n = _require.i18n;
+  i18n = _require.i18n,
+  BGMTV_TYPE = _require.BGMTV_TYPE,
+  getSubjectType = _require.getSubjectType;
 var fs = require('hexo-fs');
 var log = require('hexo-log')["default"]({
   debug: false,
@@ -18,7 +20,7 @@ var log = require('hexo-log')["default"]({
 module.exports = /*#__PURE__*/function () {
   var _ref = (0, _asyncToGenerator2["default"])( /*#__PURE__*/_regenerator["default"].mark(function _callee(locals) {
     var _config$bangumis, _config$bangumis$lazy, _config$bangumis$marg, _config$bangumis$down, _config$bangumis$imag, _config$bangumis$imag2, _config$bangumis2;
-    var config, root, wantWatch, watching, watched, _JSON$parse, __, contents, customPath;
+    var config, root, subjectType, wantWatch, watching, watched, _JSON$parse, matches, __, showEpisodes, statusLabel, contents, customPath;
     return _regenerator["default"].wrap(function _callee$(_context) {
       while (1) switch (_context.prev = _context.next) {
         case 0:
@@ -33,22 +35,36 @@ module.exports = /*#__PURE__*/function () {
           if (root.endsWith('/')) {
             root = root.slice(0, root.length - 1);
           }
+          subjectType = getSubjectType(config.bangumis.subject_type);
           wantWatch = [];
           watching = [];
           watched = [];
           if (!fs.existsSync(path.join(this.source_dir, '/_data/bangumis/bangumis.json'))) {
             log.info('Can\'t find bangumis.json, please use "hexo bangumis -u" command to get data');
           } else {
+            // Keep existing hand-edited lists intact unless a type was explicitly requested.
             _JSON$parse = JSON.parse(fs.readFileSync(path.join(this.source_dir, '/_data/bangumis/bangumis.json')));
             wantWatch = _JSON$parse.wantWatch;
             watching = _JSON$parse.watching;
             watched = _JSON$parse.watched;
+            if (config.bangumis.subject_type !== undefined) {
+              matches = function matches(item) {
+                return item.type === BGMTV_TYPE[subjectType] || Number(item.type) === subjectType;
+              };
+              wantWatch = wantWatch.filter(matches);
+              watching = watching.filter(matches);
+              watched = watched.filter(matches);
+            }
             log.info("".concat(wantWatch.length + watching.length + watched.length, " bangumis have been loaded"));
           }
 
           // eslint-disable-next-line no-underscore-dangle
           __ = i18n.__(config.language);
-          _context.next = 12;
+          showEpisodes = subjectType === 2 || subjectType === 6;
+          statusLabel = function statusLabel(key) {
+            return __(showEpisodes ? key : "".concat(subjectType, ".").concat(key));
+          };
+          _context.next = 15;
           return ejs.renderFile(path.join(__dirname, 'templates/bangumi.ejs'), {
             quote: config.bangumis.quote,
             show: config.bangumis.show || 1,
@@ -65,12 +81,14 @@ module.exports = /*#__PURE__*/function () {
             wantWatch: wantWatch,
             watched: watched,
             watching: watching,
+            showEpisodes: showEpisodes,
+            statusLabel: statusLabel,
             __: __,
             root: root
           }, {
             async: false
           });
-        case 12:
+        case 15:
           contents = _context.sent;
           customPath = config.bangumis.path;
           return _context.abrupt("return", {
@@ -81,7 +99,7 @@ module.exports = /*#__PURE__*/function () {
             }, config === null || config === void 0 || (_config$bangumis2 = config.bangumis) === null || _config$bangumis2 === void 0 ? void 0 : _config$bangumis2.extra_options),
             layout: ['page', 'post']
           });
-        case 15:
+        case 18:
         case "end":
           return _context.stop();
       }

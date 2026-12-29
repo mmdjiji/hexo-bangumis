@@ -52,13 +52,15 @@ hexo.extend.console.register('bangumis', 'Generate pages of bangumis for Hexo', 
       download_image = _this$config$bangumis.download_image,
       image_level = _this$config$bangumis.image_level,
       api_mirrors = _this$config$bangumis.api_mirrors,
-      image_mirrors = _this$config$bangumis.image_mirrors;
+      image_mirrors = _this$config$bangumis.image_mirrors,
+      subject_type = _this$config$bangumis.subject_type;
     if (!enable) {
       return;
     }
-    getBgmData(bgmtv_uid, download_image, image_level, this.source_dir, {
+    return getBgmData(bgmtv_uid, download_image, image_level, this.source_dir, {
       api_mirrors: api_mirrors,
-      image_mirrors: image_mirrors
+      image_mirrors: image_mirrors,
+      subject_type: subject_type
     });
   } else {
     log.info('Unknown command, please use "hexo bangumis -h" to see the available commands');
